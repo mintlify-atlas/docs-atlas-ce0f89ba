@@ -1,0 +1,68 @@
+---
+title: "POST /index/rebuild — Trigger cluster-wide rebuild"
+description: "Coordinate a full cluster-wide index rebuild across all indexing nodes. Clears all distributed index state and re-indexes every book from the local filesystem."
+---
+
+The rebuild endpoint initiates a coordinated full reindex of all books across every node in the indexing cluster. It is intended for disaster recovery, after data corruption, or when index consistency needs to be fully restored from source data on disk. The HTTP call returns quickly, but the rebuild itself runs asynchronously and can take up to one hour to complete across all nodes.
+
+<Warning>
+  This operation clears all distributed index state — the inverted index, book metadata, and the indexing registry — before re-indexing from disk. Any books that are not present on the local filesystem of at least one node will not be re-indexed. Do not trigger a rebuild unless you intend to fully reset index data.
+</Warning>
+
+## Parameters
+
+This endpoint takes no path parameters, query parameters, or request body.
+
+## Rebuild flow
+
+<Steps>
+  <Step title="Pause ingestion">
+    The coordinating node publishes an `INGESTION_PAUSE` message to the ActiveMQ `ingestion.control` topic. This signals all ingestion nodes to stop adding new documents until the rebuild completes.
+  </Step>
+  <Step title="Broadcast rebuild command">
+    `CoordinateRebuild` publishes a `{"epoch": <timestampMs>}` JSON message to the ActiveMQ topic `index.rebuild.command`. All indexing nodes receive this message via their `RebuildMessageListener` subscription.
+  </Step>
+  <Step title="Clear distributed state">
+    Each node clears its portion of the distributed maps: `"inverted-index"`, `"bookMetadata"`, and the `"indexingRegistry"` ISet.
+  </Step>
+  <Step title="Re-index from filesystem">
+    Each node reads every book file from its local filesystem and re-indexes it from scratch, rebuilding all index structures.
+  </Step>
+  <Step title="Resume ingestion">
+    Once all nodes report completion, the coordinator publishes `INGESTION_RESUME` to the `ingestion.control` topic and normal ingestion resumes.
+  </Step>
+</Steps>
+
+<Note>
+  The HTTP call returns as soon as the rebuild has been initiated — before any node has finished re-indexing. The actual rebuild continues in the background. Search results may be incomplete or unavailable during the rebuild window.
+</Note>
+
+<Note>
+  The maximum time allowed for all nodes to complete rebuilding is one hour. If a node does not finish within this timeout, the coordinator proceeds with resuming ingestion regardless.
+</Note>
+
+## Request
+
+```bash
+curl -X POST http://localhost:7002/index/rebuild
+```
+
+## Response
+
+### HTTP 200 — rebuild initiated
+
+```json
+{
+  "status": "success",
+  "message": "Rebuild initiated successfully"
+}
+```
+
+### HTTP 500 — error starting rebuild
+
+```json
+{
+  "status": "error",
+  "message": "Failed to coordinate rebuild"
+}
+```

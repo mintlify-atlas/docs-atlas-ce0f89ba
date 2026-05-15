@@ -1,0 +1,99 @@
+{
+  "projectType": "data-platform",
+  "projectName": "GuancheData Search Engine",
+  "projectDescription": "A distributed, fault-tolerant full-text search engine built with Java microservices, Hazelcast in-memory clustering, and ActiveMQ messaging — capable of ingesting, indexing, and querying Project Gutenberg books at scale.",
+  "theme": "aspen",
+  "primaryColor": "#1E3A5F",
+  "lightColor": "#2E86C1",
+  "darkColor": "#0D1F33",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "introduction",
+              "architecture"
+            ]
+          },
+          {
+            "group": "Getting Started",
+            "pages": [
+              "getting-started/prerequisites",
+              "getting-started/build-and-deploy",
+              "getting-started/configuration"
+            ]
+          },
+          {
+            "group": "Services",
+            "pages": [
+              "services/ingestion-service",
+              "services/indexing-service",
+              "services/search-service",
+              "services/load-balancer"
+            ]
+          },
+          {
+            "group": "Operations",
+            "pages": [
+              "operations/scaling",
+              "operations/fault-tolerance",
+              "operations/index-rebuild",
+              "operations/benchmarking"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Ingestion API",
+            "pages": [
+              "api/ingestion/trigger",
+              "api/ingestion/status",
+              "api/ingestion/list"
+            ]
+          },
+          {
+            "group": "Indexing API",
+            "pages": [
+              "api/indexing/index-document",
+              "api/indexing/rebuild",
+              "api/indexing/health"
+            ]
+          },
+          {
+            "group": "Search API",
+            "pages": [
+              "api/search/query",
+              "api/search/health"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Distributed in-memory inverted index with Hazelcast sharding and replication",
+    "Parallel book ingestion from Project Gutenberg with configurable replication factor",
+    "Asynchronous indexing pipeline coordinated via ActiveMQ message broker",
+    "Load-balanced search layer using Nginx with automatic failover",
+    "AND-semantics full-text search with metadata filters (author, language, year)",
+    "Coordinated cluster-wide index rebuild without data loss",
+    "Horizontal scalability by adding backend nodes with adjusted IP addresses",
+    "Built-in benchmarking for ingestion rate, indexing throughput, and recovery time"
+  ],
+  "publicApiSurface": [
+    "POST /ingest/{book_id} — Trigger ingestion of a specific Gutenberg book",
+    "GET /ingest/status/{book_id} — Check ingestion status of a book",
+    "GET /ingest/list — List all downloaded book IDs",
+    "POST /index/document/{documentId} — Manually trigger indexing of a document",
+    "POST /index/rebuild — Trigger coordinated cluster-wide index rebuild",
+    "GET /index/health — Check indexing service health",
+    "GET /search?q=...&author=...&language=...&year=... — Full-text book search with optional filters",
+    "GET /search/health — Check search service health"
+  ]
+}

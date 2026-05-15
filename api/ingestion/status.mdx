@@ -1,0 +1,61 @@
+---
+title: "GET /ingest/status/{book_id} — Check ingestion status"
+description: "Check whether a Gutenberg book has been downloaded and stored in the datalake. Returns available, not_available, or error for the given book ID."
+---
+
+The status endpoint reports whether a book identified by its Project Gutenberg ID has been downloaded and stored in the datalake. It checks the `"log"` ISet in Hazelcast and returns one of three status values: `available`, `not_available`, or `error`. Use this endpoint to verify that a book was successfully ingested before attempting to search or index it.
+
+## Path parameters
+
+<ParamField path="book_id" type="integer" required>
+  The Project Gutenberg numeric book ID to look up. For example, `1342` for *Pride and Prejudice*.
+</ParamField>
+
+## Example request
+
+```bash
+curl http://localhost:7001/ingest/status/1342
+```
+
+## Response fields
+
+<ResponseField name="book_id" type="integer" required>
+  The Gutenberg book ID that was queried.
+</ResponseField>
+
+<ResponseField name="status" type="string" required>
+  The ingestion status of the book. One of:
+
+  - `available` — the book has been downloaded and is present in the datalake.
+  - `not_available` — the book has not yet been ingested.
+  - `error` — an exception occurred while checking the status.
+</ResponseField>
+
+## Example responses
+
+<Tabs>
+  <Tab title="available">
+    ```json
+    {
+      "book_id": 1342,
+      "status": "available"
+    }
+    ```
+  </Tab>
+  <Tab title="not_available">
+    ```json
+    {
+      "book_id": 9999,
+      "status": "not_available"
+    }
+    ```
+  </Tab>
+  <Tab title="error">
+    ```json
+    {
+      "book_id": 1342,
+      "status": "error"
+    }
+    ```
+  </Tab>
+</Tabs>

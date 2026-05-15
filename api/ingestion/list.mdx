@@ -1,0 +1,31 @@
+---
+title: "GET /ingest/list — List all ingested books"
+description: "Retrieve the complete list of Project Gutenberg book IDs that have been downloaded and stored in the datalake by the ingestion service."
+---
+
+The list endpoint returns all book IDs currently recorded in the download log. It reads the `"log"` ISet from Hazelcast and returns every ID that has been successfully ingested, along with a total count. This is useful for auditing the state of the datalake or confirming which books are available for search and indexing.
+
+## Example request
+
+```bash
+curl http://localhost:7001/ingest/list
+```
+
+## Response fields
+
+<ResponseField name="count" type="integer" required>
+  The total number of books that have been ingested.
+</ResponseField>
+
+<ResponseField name="books" type="integer[]" required>
+  An array of Project Gutenberg book IDs available in the datalake.
+</ResponseField>
+
+## Example response
+
+```json
+{
+  "count": 4,
+  "books": [1, 84, 1342, 2701]
+}
+```

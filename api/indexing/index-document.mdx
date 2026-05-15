@@ -1,0 +1,60 @@
+---
+title: "POST /index/document/{documentId} — Index a book"
+description: "Manually trigger indexing of a specific book by its Gutenberg ID. The operation is idempotent — re-indexing an already-indexed book has no effect."
+---
+
+The index-document endpoint lets you trigger indexing of a single book on demand. The indexing service reads the raw book text from the Hazelcast `"datalake"` distributed map, tokenizes its content, writes the resulting token data into the `"inverted-index"` map, and saves parsed metadata. Before calling this endpoint, the book must already exist in the datalake — that is, it must have been successfully ingested by the ingestion pipeline.
+
+## Path parameters
+
+<ParamField path="documentId" type="integer" required>
+  The integer Gutenberg book ID to index. This must match a key that exists in the Hazelcast `"datalake"` IMap, populated during ingestion.
+</ParamField>
+
+## Idempotency
+
+The indexing service maintains a distributed `"indexingRegistry"` ISet that tracks which document IDs have already been processed. If `documentId` is already present in the registry, the indexing step is skipped and the call returns HTTP 200 without modifying any data. This makes the operation safe to call multiple times for the same document.
+
+<Note>
+  The book must exist in the datalake before this endpoint is called. If the document has not been ingested, the request will fail with a 500 error.
+</Note>
+
+## Request
+
+```bash
+curl -X POST http://localhost:7002/index/document/2701
+```
+
+## Response
+
+### HTTP 200 — success
+
+```json
+{
+  "status": "success",
+  "message": "Document indexed successfully",
+  "documentId": 2701
+}
+```
+
+### HTTP 400 — invalid document ID
+
+Returned when `documentId` cannot be parsed as an integer.
+
+```json
+{
+  "status": "error",
+  "message": "Invalid ID format. Must be an integer."
+}
+```
+
+### HTTP 500 — internal error
+
+Returned when indexing fails, for example if the document is not present in the datalake.
+
+```json
+{
+  "status": "error",
+  "message": "Document not found in datalake"
+}
+```

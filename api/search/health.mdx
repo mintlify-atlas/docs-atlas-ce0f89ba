@@ -1,0 +1,39 @@
+---
+title: "GET /health — Search service liveness check"
+description: "Liveness check for the search service on port 7003 or via Nginx on 8080. Returns status and service fields without validating index state."
+---
+
+The health endpoint provides a simple liveness check for the search service. It returns immediately with a fixed JSON response and does not validate connectivity to Hazelcast or the state of the inverted index. Use it to confirm that the HTTP server process is up and reachable. The endpoint is available both directly on port 7003 and through the Nginx reverse proxy on port 8080.
+
+## Requests
+
+Via Nginx (port 8080):
+
+```bash
+curl http://localhost:8080/health
+```
+
+Direct access (port 7003):
+
+```bash
+curl http://localhost:7003/health
+```
+
+## Response
+
+### HTTP 200
+
+<ResponseField name="status" type="string" required>
+  Always `"healthy"` when the service is running and accepting requests.
+</ResponseField>
+
+<ResponseField name="service" type="string" required>
+  Always `"execute"`. Identifies this as the search execution service, distinct from other services in the cluster.
+</ResponseField>
+
+```json
+{
+  "status": "healthy",
+  "service": "execute"
+}
+```

@@ -1,0 +1,170 @@
+---
+title: "GET /search — Full-text book search with filters"
+description: "Query indexed Gutenberg books by one or more terms with AND semantics. Supports author, language, and year filters. Returns results ranked by term frequency."
+---
+
+The search endpoint queries the full-text inverted index built from all indexed Gutenberg books. You supply one or more terms in the `q` parameter and the service returns every book in which all of those terms appear, ranked by how frequently the terms occur across the document. Optional filters let you narrow results by author, language, or publication year.
+
+The search service is available directly on port 7003, or through the Nginx reverse proxy on port 8080. For production use, prefer port 8080 so requests are load-balanced across all search nodes.
+
+## Query parameters
+
+<ParamField query="q" type="string" required>
+  One or more space-separated search terms. The query uses AND semantics — every term must appear in a document for it to be included in results. Terms are lowercased and all non-alphanumeric characters are stripped before matching.
+</ParamField>
+
+<ParamField query="author" type="string">
+  Filter results to books whose author field contains this string. The match is case-insensitive and substring-based — `austen` matches `"Austen, Jane"`.
+</ParamField>
+
+<ParamField query="language" type="string">
+  Filter results to books in the specified language. The match is case-insensitive and substring-based — `en` matches `"en"`.
+</ParamField>
+
+<ParamField query="year" type="integer">
+  Filter results to books published in exactly this year. Must be a valid integer; an invalid value returns HTTP 400.
+</ParamField>
+
+## AND semantics
+
+When you supply multiple space-separated terms in `q`, only books containing **all** of the terms are returned. For example, `q=whale+sea` matches only books where both `whale` and `sea` appear — not books that contain only one of the two terms.
+
+## Sorting and the frequency field
+
+Results are sorted by `frequency` in descending order by default, meaning books where the query terms appear most often rank first. `frequency` is the sum of per-term occurrence counts across the document — a book where `whale` appears 1000 times and `sea` appears 284 times would have a frequency of 1284.
+
+The sort order can be changed to ascending by document ID by setting the `SORTING_CRITERIA` environment variable on the search service to `id`.
+
+## Requests
+
+Basic query:
+
+```bash
+curl "http://localhost:8080/search?q=whale+sea"
+```
+
+With filters:
+
+```bash
+curl "http://localhost:8080/search?q=love&author=austen&language=en"
+```
+
+Direct access (bypassing Nginx):
+
+```bash
+curl "http://localhost:7003/search?q=whale+sea"
+```
+
+## Response fields
+
+<ResponseField name="status" type="string" required>
+  `"success"` on a successful query, `"error"` when the request is invalid or an internal error occurs.
+</ResponseField>
+
+<ResponseField name="query" type="string" required>
+  The raw value of the `q` parameter as supplied in the request.
+</ResponseField>
+
+<ResponseField name="filters" type="object" required>
+  The filter values applied to this query. Fields are omitted when not supplied.
+
+  <Expandable title="properties">
+    <ResponseField name="author" type="string">
+      The author filter value, or `null` if not supplied.
+    </ResponseField>
+    <ResponseField name="language" type="string">
+      The language filter value, or `null` if not supplied.
+    </ResponseField>
+    <ResponseField name="year" type="integer">
+      The year filter value, or `null` if not supplied.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="count" type="integer" required>
+  Total number of matching documents returned.
+</ResponseField>
+
+<ResponseField name="results" type="array" required>
+  Ordered list of matching books.
+
+  <Expandable title="result object properties">
+    <ResponseField name="id" type="integer" required>
+      The Gutenberg book ID.
+    </ResponseField>
+    <ResponseField name="title" type="string" required>
+      Full book title as stored in the index metadata.
+    </ResponseField>
+    <ResponseField name="author" type="string" required>
+      Author name in `"Surname, Firstname"` format where available.
+    </ResponseField>
+    <ResponseField name="language" type="string" required>
+      ISO 639-1 language code of the book (e.g. `"en"`, `"fr"`).
+    </ResponseField>
+    <ResponseField name="year" type="integer" required>
+      Publication year as parsed from the book metadata.
+    </ResponseField>
+    <ResponseField name="frequency" type="integer" required>
+      Sum of the occurrence counts for all query terms across this document. Used as the default sort key.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Response examples
+
+<Tabs>
+  <Tab title="Success">
+    ```json
+    {
+      "status": "success",
+      "query": "whale sea",
+      "filters": {
+        "author": null,
+        "language": "en",
+        "year": null
+      },
+      "count": 3,
+      "results": [
+        {
+          "id": 2701,
+          "title": "Moby-Dick; or, The Whale",
+          "author": "Melville, Herman",
+          "language": "en",
+          "year": 1851,
+          "frequency": 1284
+        }
+      ]
+    }
+    ```
+  </Tab>
+  <Tab title="Error — missing q">
+    HTTP 400:
+
+    ```json
+    {
+      "status": "error",
+      "message": "Query parameter 'q' is required"
+    }
+    ```
+  </Tab>
+  <Tab title="Error — invalid year">
+    HTTP 400:
+
+    ```json
+    {
+      "status": "error",
+      "message": "Invalid year format"
+    }
+    ```
+  </Tab>
+  <Tab title="Error — internal">
+    HTTP 500:
+
+    ```json
+    {
+      "status": "error",
+      "message": "Internal Server Error"
+    }
+    ```
+  </Tab>
+</Tabs>

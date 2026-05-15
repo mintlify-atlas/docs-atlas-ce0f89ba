@@ -1,0 +1,87 @@
+---
+title: "Prerequisites for deploying the Search Engine"
+description: "Install and verify Java JDK 17, Apache Maven 3.6+, Docker Desktop, and curl on every machine that will participate in the GuancheData cluster."
+---
+
+Before you start a single-node or multi-node GuancheData deployment, every machine that will participate in the cluster must have the same set of tools installed. The build pipeline relies on Java and Maven to compile the microservices into executable JARs, while Docker Compose handles image building and container orchestration at runtime. The steps below walk you through installing and verifying each dependency.
+
+<Steps>
+  <Step title="Install Java JDK 17">
+    GuancheData services are compiled and run on **Java 17**. Download the JDK from your distribution's package manager or from [Adoptium](https://adoptium.net). After installation, confirm the version:
+
+    ```bash
+    java -version
+    ```
+
+    Expected output (version number may vary within the 17.x line):
+
+    ```
+    openjdk version "17.0.x" ...
+    ```
+
+    <Warning>
+      The services will not compile or start on Java versions older than 17. Make sure `JAVA_HOME` points to a JDK 17 installation if you have multiple JDKs installed.
+    </Warning>
+  </Step>
+
+  <Step title="Install Apache Maven 3.6+">
+    The project uses a multi-module Maven build. Maven 3.6 or later is required. Verify the installed version:
+
+    ```bash
+    mvn -v
+    ```
+
+    Expected output:
+
+    ```
+    Apache Maven 3.x.x ...
+    Java version: 17.x.x, ...
+    ```
+
+    The output also confirms which JDK Maven is using. Both lines must reflect version 17.
+  </Step>
+
+  <Step title="Install Docker Desktop">
+    Docker Compose is used to build container images and run all services. Install **Docker Desktop** (which bundles the Compose plugin) for your operating system from [docker.com](https://www.docker.com/products/docker-desktop/).
+
+    Verify the Docker daemon is running and the Compose plugin is available:
+
+    ```bash
+    docker --version
+    docker compose version
+    ```
+
+    Expected output:
+
+    ```
+    Docker version 26.x.x, ...
+    Docker Compose version v2.x.x
+    ```
+
+    <Note>
+      No separate `docker build` step is needed. Docker Compose handles both image building and container startup automatically when you run `docker compose up`.
+    </Note>
+  </Step>
+
+  <Step title="Install curl (optional)">
+    `curl` is not required to run the cluster, but it is useful for quick health checks and ad-hoc queries against the search API once the system is running. Verify it is available:
+
+    ```bash
+    curl --version
+    ```
+
+    If `curl` is not installed, use your system package manager:
+
+    ```bash
+    # Debian/Ubuntu
+    sudo apt install curl
+
+    # macOS (Homebrew)
+    brew install curl
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  All nodes in a multi-node deployment must have Java JDK 17, Maven 3.6+, and Docker Desktop installed. The Maven build only needs to run on one machine (the machine where you clone the repository), but Docker must be present and running on every node that will host containers.
+</Note>

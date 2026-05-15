@@ -1,0 +1,26 @@
+---
+title: "GET /health — Indexing service liveness check"
+description: "Check that the indexing service HTTP process is reachable on port 7002. Returns a status field; does not validate Hazelcast or ActiveMQ connectivity."
+---
+
+The health endpoint provides a simple liveness check for the indexing service. It returns immediately with a fixed JSON response and does not perform any checks on distributed state, connectivity to Hazelcast, or ActiveMQ availability. Use it to verify that the HTTP server process is up and reachable on port 7002.
+
+## Request
+
+```bash
+curl http://localhost:7002/health
+```
+
+## Response
+
+### HTTP 200
+
+<ResponseField name="status" type="string" required>
+  Always `"healthy"` when the service is running and accepting requests.
+</ResponseField>
+
+```json
+{
+  "status": "healthy"
+}
+```

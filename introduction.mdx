@@ -1,0 +1,85 @@
+---
+title: "GuancheData: Distributed Full-Text Search for Books"
+description: "GuancheData is a fault-tolerant full-text search engine that ingests, indexes, and queries Project Gutenberg books across a distributed Java cluster."
+---
+
+GuancheData Search Engine is an open-source distributed full-text search platform designed for researchers, educators, and developers who need to query large collections of public-domain books at scale. The system solves the fundamental challenge of indexing and searching millions of terms across thousands of documents without a single point of failure — distributing every layer of the pipeline across cooperating nodes using Hazelcast in-memory clustering, ActiveMQ asynchronous messaging, and Nginx load balancing.
+
+<Info>
+  GuancheData is licensed under the **GPL-3.0** license. You are free to use, modify, and distribute it under the same terms.
+</Info>
+
+## What GuancheData does
+
+The system continuously fetches books from [Project Gutenberg](https://www.gutenberg.org), tokenizes their content into term-frequency pairs, stores a distributed inverted index in Hazelcast shared memory, and serves ranked full-text search results over HTTP. All three stages — ingestion, indexing, and search — run as independent Java 17 microservices that can be scaled horizontally without downtime.
+
+<CardGroup cols={2}>
+  <Card title="Architecture" icon="diagram-project" href="/architecture">
+    Understand the full service topology, Hazelcast data structures, ActiveMQ messaging channels, and network layout.
+  </Card>
+  <Card title="Build and deploy" icon="rocket" href="/getting-started/build-and-deploy">
+    Compile all services with a single Maven command and launch the cluster using Docker Compose profiles.
+  </Card>
+  <Card title="Services" icon="server" href="/services/ingestion-service">
+    Explore each microservice in detail: ingestion, indexing, search, and the Nginx load balancer.
+  </Card>
+  <Card title="Search API" icon="magnifying-glass" href="/api/search/query">
+    Query the full-text search endpoint with support for multi-term AND queries and metadata filters.
+  </Card>
+  <Card title="Scaling" icon="arrow-up-right-dots" href="/operations/scaling">
+    Add backend nodes at runtime — new nodes automatically join the Hazelcast cluster and begin serving traffic.
+  </Card>
+  <Card title="Benchmarking" icon="chart-line" href="/operations/benchmarking">
+    Measure ingestion rate, indexing throughput, and cluster recovery time with the built-in benchmark service.
+  </Card>
+</CardGroup>
+
+## Core features
+
+<AccordionGroup>
+  <Accordion title="Distributed in-memory inverted index" icon="database">
+    The inverted index lives in a Hazelcast `IMap` (`inverted-index`) that is sharded and replicated across every cluster member. Entries map each term to a set of `docId:frequency` strings. With two synchronous backups and one asynchronous backup, the index survives node failures without data loss or manual intervention.
+  </Accordion>
+  <Accordion title="Asynchronous ingestion pipeline" icon="arrows-spin">
+    Ingestion nodes fetch books from Project Gutenberg, write content to both the filesystem and the Hazelcast `datalake` IMap, then publish a notification to the ActiveMQ `documents.ingested` queue. Indexers consume these messages independently, decoupling download throughput from indexing throughput.
+  </Accordion>
+  <Accordion title="AND-semantics multi-term search" icon="magnifying-glass">
+    The search service reads the distributed inverted index, intersects posting lists for all query terms (AND semantics), applies optional metadata filters (author, language, publication year), and returns results ranked by term frequency or document ID.
+  </Accordion>
+  <Accordion title="Least-connections load balancing" icon="network-wired">
+    Nginx fronts all search traffic on port 8080, routing each request to the search-service instance with the fewest active connections. Failed nodes are automatically bypassed after 10 consecutive failures within a 30-second window.
+  </Accordion>
+  <Accordion title="Coordinated index rebuild" icon="rotate">
+    A cluster-wide rebuild is triggered via `POST /index/rebuild` on any indexing node. The coordinating node pauses ingestion via ActiveMQ, broadcasts a rebuild command to all indexing nodes, waits for all nodes to complete (coordinated by a Hazelcast CP `CountDownLatch`), then automatically resumes ingestion.
+  </Accordion>
+</AccordionGroup>
+
+## Key facts
+
+| Property | Value |
+|---|---|
+| Language | Java 17 |
+| Build tool | Apache Maven 3.6+ (multi-module) |
+| Deployment | Docker Compose with named profiles |
+| In-memory cluster | Hazelcast 5.4.0 |
+| Message broker | Apache ActiveMQ |
+| Load balancer | Nginx (least-connections) |
+| Data source | Project Gutenberg |
+| License | GPL-3.0 |
+
+<Note>
+  Each service is packaged as a fat JAR using the Maven Shade plugin. Docker Compose builds and runs the JARs directly — no separate `docker build` step is required before `docker compose up`.
+</Note>
+
+## Project structure
+
+```bash
+stage_3/
+├── ingestion-service/   # Fetches books, writes datalake, notifies broker
+├── indexing-service/    # Consumes broker messages, builds inverted index
+├── search-service/      # HTTP search API, reads distributed index
+├── benchmarking/        # Ingestion rate, indexing throughput, recovery time
+├── nginx.conf           # Least-connections upstream configuration
+├── docker-compose.yml   # Service definitions and profiles
+└── pom.xml              # Multi-module Maven root
+```
